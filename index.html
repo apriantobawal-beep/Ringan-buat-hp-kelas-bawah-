@@ -1,0 +1,1610 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Blok Blast Ringan</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --panel: #1e293b;
+    --panel-2: #283548;
+    --border: #334155;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --accent-2: #22c55e;
+    --danger: #f43f5e;
+    --warn: #f59e0b;
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    touch-action: manipulation;
+  }
+
+  .app {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    max-width: 480px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    padding: 10px 12px max(12px, env(safe-area-inset-bottom));
+    gap: 8px;
+  }
+
+  /* Header / Status */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 44px;
+  }
+
+  .score-group {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .stat-pill {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 4px 10px;
+    min-width: 72px;
+  }
+
+  .stat-label {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+    line-height: 1.1;
+  }
+
+  .stat-value {
+    font-size: 18px;
+    font-weight: 800;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .stat-value.gold { color: #fbbf24; }
+
+  .top-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .timer-pill {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    background: #172554;
+    border: 1px solid #1d4ed8;
+    color: #93c5fd;
+    border-radius: 999px;
+    padding: 5px 10px;
+    font-size: 12px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .timer-pill.urgent {
+    background: #4c0519;
+    border-color: #e11d48;
+    color: #fda4af;
+  }
+
+  .icon-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--panel);
+    color: var(--text);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    cursor: pointer;
+    padding: 0;
+  }
+
+  .icon-btn:active { transform: scale(0.95); }
+
+  /* Background video running pill */
+  .bg-video-bar {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: #31102a;
+    border: 1px solid #db2777;
+    border-radius: 12px;
+    padding: 6px 10px;
+    font-size: 12px;
+    font-weight: 700;
+    color: #fbcfe8;
+  }
+
+  .bg-video-bar.active { display: flex; }
+
+  .bg-video-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #f43f5e;
+    flex-shrink: 0;
+  }
+
+  .bg-video-info {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+    flex: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .btn-mini {
+    background: #be185d;
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    padding: 5px 9px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  /* Board Wrapper */
+  .board-wrap {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+  }
+
+  canvas#boardCanvas {
+    display: block;
+    background: #142038;
+    border: 2px solid #334155;
+    border-radius: 14px;
+    touch-action: none;
+    max-width: 100%;
+    max-height: 100%;
+  }
+
+  /* Combo floating toast */
+  .combo-toast {
+    position: absolute;
+    top: 12%;
+    left: 50%;
+    transform: translate(-50%, 0);
+    pointer-events: none;
+    font-size: 24px;
+    font-weight: 900;
+    color: #fde047;
+    text-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
+    opacity: 0;
+    transition: opacity 0.2s, transform 0.35s;
+    z-index: 5;
+    white-space: nowrap;
+  }
+
+  .combo-toast.show {
+    opacity: 1;
+    transform: translate(-50%, -14px);
+  }
+
+  /* Piece Tray */
+  .tray {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    height: 108px;
+    flex-shrink: 0;
+  }
+
+  .slot {
+    background: var(--panel);
+    border: 1.5px solid var(--border);
+    border-radius: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    touch-action: none;
+    cursor: grab;
+  }
+
+  .slot.selected {
+    border-color: var(--accent);
+    background: #1c2e4a;
+  }
+
+  .slot.empty {
+    opacity: 0.35;
+    cursor: default;
+  }
+
+  .slot canvas {
+    display: block;
+    pointer-events: none;
+  }
+
+  .hint-bar {
+    text-align: center;
+    font-size: 11px;
+    color: var(--muted);
+    min-height: 14px;
+    line-height: 1.2;
+  }
+
+  /* Drag floating piece */
+  #dragLayer {
+    position: fixed;
+    top: 0;
+    left: 0;
+    pointer-events: none;
+    z-index: 40;
+    display: none;
+    transform: translate(-50%, -50%);
+  }
+
+  /* Main Menu & Game Over Screens */
+  .screen-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.96);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    z-index: 50;
+  }
+
+  .screen-overlay.hidden { display: none; }
+
+  .card {
+    width: 100%;
+    max-width: 340px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 24px 20px;
+    text-align: center;
+  }
+
+  .logo-grid {
+    display: inline-grid;
+    grid-template-columns: repeat(3, 18px);
+    gap: 4px;
+    margin-bottom: 12px;
+  }
+
+  .logo-cell {
+    width: 18px;
+    height: 18px;
+    border-radius: 4px;
+  }
+
+  .title {
+    margin: 0 0 6px;
+    font-size: 28px;
+    font-weight: 900;
+    letter-spacing: -0.02em;
+  }
+
+  .subtitle {
+    margin: 0 0 18px;
+    font-size: 13px;
+    color: var(--muted);
+    line-height: 1.45;
+  }
+
+  .menu-timer-box {
+    background: #142038;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px 12px;
+    margin-bottom: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 13px;
+  }
+
+  .menu-timer-val {
+    font-size: 18px;
+    font-weight: 800;
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .menu-best {
+    font-size: 13px;
+    color: #fbbf24;
+    font-weight: 700;
+    margin-bottom: 14px;
+  }
+
+  .btn-primary {
+    width: 100%;
+    border: none;
+    border-radius: 14px;
+    background: #0284c7;
+    color: #fff;
+    font-size: 16px;
+    font-weight: 800;
+    padding: 14px 18px;
+    cursor: pointer;
+    letter-spacing: 0.02em;
+  }
+
+  .btn-primary:active { transform: scale(0.98); background: #0369a1; }
+
+  .btn-secondary {
+    width: 100%;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--panel-2);
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 700;
+    padding: 11px 16px;
+    cursor: pointer;
+    margin-top: 8px;
+  }
+
+  .perf-note {
+    margin-top: 12px;
+    font-size: 11px;
+    color: #64748b;
+  }
+
+  /* Video Overlay — Cannot pause before finished, can run in background */
+  .video-shell {
+    position: fixed;
+    inset: 0;
+    background: rgba(2, 6, 23, 0.94);
+    z-index: 90;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 14px;
+  }
+
+  .video-shell.visible {
+    display: flex;
+  }
+
+  /* Background mode hides video UI while master <audio> keeps playing uninterrupted even across tabs */
+  .video-shell.background {
+    display: none;
+  }
+
+  .video-card {
+    width: 100%;
+    max-width: 420px;
+    background: #0b1120;
+    border: 1px solid #334155;
+    border-radius: 18px;
+    overflow: hidden;
+  }
+
+  .video-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    background: #172033;
+    border-bottom: 1px solid #334155;
+    gap: 8px;
+  }
+
+  .video-title {
+    font-size: 13px;
+    font-weight: 800;
+    color: #f8fafc;
+  }
+
+  .video-badge {
+    font-size: 11px;
+    font-weight: 700;
+    color: #fda4af;
+    background: #4c0519;
+    padding: 3px 8px;
+    border-radius: 999px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .video-frame {
+    position: relative;
+    width: 100%;
+    background: #000;
+    aspect-ratio: 416 / 358;
+  }
+
+  video#forcedVideo {
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: contain;
+    background: #000;
+    pointer-events: none;
+  }
+
+  .video-progress {
+    width: 100%;
+    height: 5px;
+    background: #1e293b;
+  }
+
+  .video-progress-fill {
+    width: 0%;
+    height: 100%;
+    background: #e11d48;
+  }
+
+  .video-footer {
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .video-note {
+    font-size: 11px;
+    color: #94a3b8;
+    text-align: center;
+    line-height: 1.35;
+  }
+
+  .btn-bg {
+    width: 100%;
+    border: 1px solid #be185d;
+    border-radius: 12px;
+    background: #831843;
+    color: #fff;
+    font-size: 14px;
+    font-weight: 700;
+    padding: 11px 14px;
+    cursor: pointer;
+  }
+
+  .btn-tap-play {
+    display: none;
+    width: 100%;
+    border: none;
+    border-radius: 12px;
+    background: #16a34a;
+    color: #fff;
+    font-size: 14px;
+    font-weight: 800;
+    padding: 12px 14px;
+    cursor: pointer;
+  }
+
+  .btn-tap-play.show { display: block; }
+
+  .score-summary {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin: 14px 0 18px;
+  }
+
+  .sum-box {
+    background: #142038;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px;
+  }
+
+  .sum-box .stat-value { font-size: 22px; }
+</style>
+<link rel="manifest" href="./manifest.webmanifest">
+<meta name="theme-color" content="#0f172a">
+</head>
+<body>
+
+<div class="app">
+  <header class="topbar">
+    <div class="score-group">
+      <div class="stat-pill">
+        <div class="stat-label">Skor</div>
+        <div class="stat-value" id="scoreVal">0</div>
+      </div>
+      <div class="stat-pill">
+        <div class="stat-label">Terbaik</div>
+        <div class="stat-value gold" id="bestVal">0</div>
+      </div>
+    </div>
+
+    <div class="top-actions">
+      <button class="icon-btn" id="sfxToggleBtn" aria-label="Suara efek game">🔊</button>
+      <button class="icon-btn" id="menuBtn" aria-label="Kembali ke menu">☰</button>
+    </div>
+  </header>
+
+  <div class="bg-video-bar" id="bgVideoBar">
+    <div class="bg-video-info">
+      <span class="bg-video-dot"></span>
+      <span id="bgVideoLabel">Video berjalan di latar • 48d</span>
+    </div>
+    <button class="btn-mini" id="showVideoBtn">Tampilkan</button>
+  </div>
+
+  <main class="board-wrap" id="boardWrap">
+    <canvas id="boardCanvas"></canvas>
+    <div class="combo-toast" id="comboToast">COMBO!</div>
+  </main>
+
+  <section class="tray" id="tray">
+    <div class="slot" data-slot="0"><canvas></canvas></div>
+    <div class="slot" data-slot="1"><canvas></canvas></div>
+    <div class="slot" data-slot="2"><canvas></canvas></div>
+  </section>
+
+  <div class="hint-bar" id="hintBar">Seret blok ke papan atau ketuk blok lalu ketuk petak papan.</div>
+</div>
+
+<canvas id="dragLayer"></canvas>
+
+<!-- Main Menu -->
+<div class="screen-overlay" id="menuOverlay">
+  <div class="card">
+    <div class="logo-grid" aria-hidden="true">
+      <div class="logo-cell" style="background:#f43f5e"></div>
+      <div class="logo-cell" style="background:#fbbf24"></div>
+      <div class="logo-cell" style="background:#22c55e"></div>
+      <div class="logo-cell" style="background:#38bdf8"></div>
+      <div class="logo-cell" style="background:#a855f7"></div>
+      <div class="logo-cell" style="background:#fb923c"></div>
+    </div>
+    <h1 class="title">Blok Blast</h1>
+    <p class="subtitle">Mode ringan untuk chipset hemat daya.</p>
+
+    <div class="menu-best" id="menuBestText">Skor Terbaik: 0</div>
+
+    <button class="btn-primary" id="startBtn">MAIN</button>
+    <div class="perf-note">Grafis dioptimalkan untuk MediaTek G35</div>
+  </div>
+</div>
+
+<!-- Game Over -->
+<div class="screen-overlay hidden" id="gameOverOverlay">
+  <div class="card">
+    <h2 class="title" style="color:#fda4af;">Permainan Selesai</h2>
+    <p class="subtitle">Tidak ada ruang tersisa untuk balok berikutnya.</p>
+    <div class="score-summary">
+      <div class="sum-box">
+        <div class="stat-label">Skor Akhir</div>
+        <div class="stat-value" id="finalScoreVal">0</div>
+      </div>
+      <div class="sum-box">
+        <div class="stat-label">Terbaik</div>
+        <div class="stat-value gold" id="finalBestVal">0</div>
+      </div>
+    </div>
+    <button class="btn-primary" id="retryBtn">Main Lagi</button>
+    <button class="btn-secondary" id="backMenuBtn">Menu Utama</button>
+  </div>
+</div>
+
+<!-- Video Overlay (Locked until ended, no pause, no subtitle, background mode supported) -->
+<div class="video-shell" id="videoShell" aria-modal="true" role="dialog">
+  <div class="video-card">
+    <div class="video-header">
+      <span class="video-title">Video Wajib (Tanpa Jeda)</span>
+      <span class="video-badge" id="videoRemainBadge">48d tersisa</span>
+    </div>
+    <div class="video-frame">
+      <video id="forcedVideo" muted playsinline webkit-playsinline preload="auto" disablePictureInPicture controlsList="nodownload noplaybackrate nopictureinpicture">
+        <source src="./media/video.mp4" type="video/mp4">
+      </video>
+      <audio id="forcedAudio" preload="auto" playsinline webkit-playsinline>
+        <source src="./media/audio.m4a" type="audio/mp4">
+      </audio>
+    </div>
+    <div class="video-progress">
+      <div class="video-progress-fill" id="videoProgressFill"></div>
+    </div>
+    <div class="video-footer">
+      <button class="btn-tap-play" id="tapPlayVideoBtn">Ketuk untuk Memutar Video &amp; Audio</button>
+      <button class="btn-bg" id="hideToBgBtn">Jalankan di Latar Belakang</button>
+      <div class="video-note">Video tidak dapat dijeda sebelum selesai. Anda tetap dapat bermain sambil video berjalan di latar belakang.</div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  const GRID = 8;
+  const VIDEO_INTERVAL = 20; // detik
+  const STORAGE_BEST_KEY = "blok_blast_ringan_best_v1";
+
+  const COLORS = [
+    "#f43f5e", // rose
+    "#fb923c", // orange
+    "#fbbf24", // amber
+    "#22c55e", // emerald
+    "#38bdf8", // sky
+    "#6366f1", // indigo
+    "#c084fc"  // purple
+  ];
+
+  // Lighter bevel colors precomputed for MediaTek G35 (no runtime color parsing/shadows)
+  const COLOR_HI = [
+    "#fda4af",
+    "#fdba74",
+    "#fde68a",
+    "#86efac",
+    "#bae6fd",
+    "#a5b4fc",
+    "#e9d5ff"
+  ];
+
+  const COLOR_LO = [
+    "#9f1239",
+    "#9a3412",
+    "#b45309",
+    "#15803d",
+    "#0369a1",
+    "#3730a3",
+    "#6b21a8"
+  ];
+
+  const SHAPES = [
+    [[1]],
+    [[1,1]], [[1],[1]],
+    [[1,1,1]], [[1],[1],[1]],
+    [[1,1,1,1]], [[1],[1],[1],[1]],
+    [[1,1,1,1,1]], [[1],[1],[1],[1],[1]],
+    [[1,1],[1,1]],
+    [[1,1,1],[1,1,1],[1,1,1]],
+    [[1,1,1],[1,1,1]], [[1,1],[1,1],[1,1]],
+    [[1,0],[1,1]], [[0,1],[1,1]], [[1,1],[1,0]], [[1,1],[0,1]],
+    [[1,0,0],[1,1,1]], [[0,0,1],[1,1,1]], [[1,1,1],[1,0,0]], [[1,1,1],[0,0,1]],
+    [[1,0],[1,0],[1,1]], [[0,1],[0,1],[1,1]], [[1,1],[1,0],[1,0]], [[1,1],[0,1],[0,1]],
+    [[1,1,1],[0,1,0]], [[0,1,0],[1,1,1]], [[1,0],[1,1],[1,0]], [[0,1],[1,1],[0,1]],
+    [[1,1,0],[0,1,1]], [[0,1,1],[1,1,0]], [[0,1],[1,1],[1,0]], [[1,0],[1,1],[0,1]]
+  ];
+
+  // State
+  let board = createEmptyBoard();
+  let pieces = [null, null, null];
+  let score = 0;
+  let bestScore = loadBest();
+  let combo = 0;
+  let gameActive = false;
+  let sfxEnabled = true;
+
+  // Board geometry
+  const boardCanvas = document.getElementById("boardCanvas");
+  const ctx = boardCanvas.getContext("2d", { alpha: false });
+  const boardWrap = document.getElementById("boardWrap");
+  const dragLayer = document.getElementById("dragLayer");
+  const dragCtx = dragLayer.getContext("2d");
+
+  let boardPx = 320;
+  let cellPx = 40;
+  let padPx = 6;
+  let dpr = 1;
+
+  // Lightweight particle pool (capped for MediaTek G35)
+  let particles = [];
+  let flashRows = [];
+  let flashCols = [];
+  let flashTimer = 0;
+  let animRaf = 0;
+
+  // Interaction state
+  let selectedSlot = -1;
+  let draggingSlot = -1;
+  let dragPointerId = null;
+  let hoverCell = null; // { r, c }
+
+  // Audio SFX (Web Audio API - separate from video audio)
+  let audioCtx = null;
+
+  // Video scheduler state (Master <audio> keeps playing in background on Android/mobile)
+  const videoEl = document.getElementById("forcedVideo");
+  const audioEl = document.getElementById("forcedAudio");
+  const videoShell = document.getElementById("videoShell");
+  const videoRemainBadge = document.getElementById("videoRemainBadge");
+  const videoProgressFill = document.getElementById("videoProgressFill");
+  const hideToBgBtn = document.getElementById("hideToBgBtn");
+  const tapPlayVideoBtn = document.getElementById("tapPlayVideoBtn");
+  const bgVideoBar = document.getElementById("bgVideoBar");
+  const bgVideoLabel = document.getElementById("bgVideoLabel");
+  const showVideoBtn = document.getElementById("showVideoBtn");
+
+  const menuOverlay = document.getElementById("menuOverlay");
+  const gameOverOverlay = document.getElementById("gameOverOverlay");
+  const scoreVal = document.getElementById("scoreVal");
+  const bestVal = document.getElementById("bestVal");
+  const menuBestText = document.getElementById("menuBestText");
+  const finalScoreVal = document.getElementById("finalScoreVal");
+  const finalBestVal = document.getElementById("finalBestVal");
+  const comboToast = document.getElementById("comboToast");
+  const sfxToggleBtn = document.getElementById("sfxToggleBtn");
+  const hintBar = document.getElementById("hintBar");
+
+  const slotEls = Array.from(document.querySelectorAll(".slot"));
+
+  let videoCountdown = VIDEO_INTERVAL;
+  let videoLocked = false;
+  let videoInBg = false;
+  let lastValidTime = 0;
+  let videoTickTimer = null;
+  let videoWatchdog = null;
+  let mediaUnlocked = false;
+  let toastTimer = null;
+
+  function createEmptyBoard() {
+    const g = [];
+    for (let r = 0; r < GRID; r++) g.push(new Int8Array(GRID).fill(-1));
+    return g;
+  }
+
+  function loadBest() {
+    try {
+      const v = parseInt(localStorage.getItem(STORAGE_BEST_KEY) || "0", 10);
+      return Number.isFinite(v) && v > 0 ? v : 0;
+    } catch (e) {
+      return 0;
+    }
+  }
+
+  function saveBest(v) {
+    try {
+      localStorage.setItem(STORAGE_BEST_KEY, String(v));
+    } catch (e) {}
+  }
+
+  function setupMediaSessionLock() {
+    if (!("mediaSession" in navigator)) return;
+    try {
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: "Blok Blast",
+        artist: "Berjalan di latar belakang"
+      });
+      const keepPlaying = function () {
+        if (videoLocked && !audioEl.ended) {
+          attemptPlayMedia();
+        }
+      };
+      ["pause", "stop", "seekbackward", "seekforward", "seekto"].forEach(function (action) {
+        try {
+          navigator.mediaSession.setActionHandler(action, keepPlaying);
+        } catch (e) {}
+      });
+    } catch (e) {}
+  }
+
+  function unlockAudio() {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) {
+        try { audioCtx = new AC(); } catch (e) {}
+      }
+    }
+    if (audioCtx && audioCtx.state === "suspended") {
+      audioCtx.resume().catch(function () {});
+    }
+    if (!mediaUnlocked) {
+      mediaUnlocked = true;
+      try {
+        videoEl.load();
+        audioEl.load();
+      } catch (e) {}
+      setupMediaSessionLock();
+    }
+  }
+
+  function playTone(freq, dur, type, vol) {
+    if (!sfxEnabled || !audioCtx) return;
+    try {
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type || "triangle";
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(vol || 0.08, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + dur);
+    } catch (e) {}
+  }
+
+  function sfxPlace() { playTone(260, 0.07, "triangle", 0.09); }
+  function sfxInvalid() { playTone(140, 0.09, "sawtooth", 0.05); }
+  function sfxClear(lines) {
+    const base = 420 + Math.min(lines, 4) * 70;
+    playTone(base, 0.14, "sine", 0.1);
+    setTimeout(function () { playTone(base * 1.25, 0.16, "sine", 0.09); }, 65);
+  }
+  function sfxGameOver() {
+    playTone(280, 0.18, "triangle", 0.09);
+    setTimeout(function () { playTone(210, 0.28, "triangle", 0.09); }, 160);
+  }
+
+  function updateScoreUI() {
+    scoreVal.textContent = String(score);
+    bestVal.textContent = String(bestScore);
+    menuBestText.textContent = "Skor Terbaik: " + bestScore;
+  }
+
+  function showToast(text) {
+    comboToast.textContent = text;
+    comboToast.classList.add("show");
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () {
+      comboToast.classList.remove("show");
+    }, 650);
+  }
+
+  function canPlace(shape, row, col) {
+    const rows = shape.length;
+    const cols = shape[0].length;
+    if (row < 0 || col < 0 || row + rows > GRID || col + cols > GRID) return false;
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        if (shape[r][c] && board[row + r][col + c] !== -1) return false;
+      }
+    }
+    return true;
+  }
+
+  function shapeFitsAnywhere(shape) {
+    const rows = shape.length;
+    const cols = shape[0].length;
+    for (let r = 0; r <= GRID - rows; r++) {
+      for (let c = 0; c <= GRID - cols; c++) {
+        if (canPlace(shape, r, c)) return true;
+      }
+    }
+    return false;
+  }
+
+  function randomPiece() {
+    const idx = Math.floor(Math.random() * SHAPES.length);
+    const color = Math.floor(Math.random() * COLORS.length);
+    return { shape: SHAPES[idx], color: color };
+  }
+
+  function refillPieces() {
+    pieces = [randomPiece(), randomPiece(), randomPiece()];
+    if (!hasAnyMove()) {
+      const smalls = [SHAPES[0], SHAPES[1], SHAPES[2], SHAPES[9], SHAPES[13]];
+      for (let i = 0; i < 3; i++) {
+        const cand = smalls[Math.floor(Math.random() * smalls.length)];
+        if (shapeFitsAnywhere(cand)) {
+          pieces[i] = { shape: cand, color: Math.floor(Math.random() * COLORS.length) };
+          break;
+        }
+      }
+    }
+    selectedSlot = -1;
+    renderTray();
+  }
+
+  function hasAnyMove() {
+    for (let i = 0; i < 3; i++) {
+      if (pieces[i] && shapeFitsAnywhere(pieces[i].shape)) return true;
+    }
+    return false;
+  }
+
+  function resizeBoard() {
+    const rect = boardWrap.getBoundingClientRect();
+    const avail = Math.floor(Math.min(rect.width, rect.height));
+    boardPx = Math.max(220, Math.min(avail, 430));
+    padPx = Math.max(5, Math.floor(boardPx * 0.02));
+    cellPx = Math.floor((boardPx - padPx * 2) / GRID);
+    boardPx = cellPx * GRID + padPx * 2;
+    dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+
+    boardCanvas.style.width = boardPx + "px";
+    boardCanvas.style.height = boardPx + "px";
+    boardCanvas.width = Math.floor(boardPx * dpr);
+    boardCanvas.height = Math.floor(boardPx * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    drawBoard();
+    renderTray();
+  }
+
+  function drawBlock(targetCtx, x, y, size, colorIdx, alpha) {
+    const gap = 2;
+    const bx = x + gap;
+    const by = y + gap;
+    const bs = size - gap * 2;
+    if (bs <= 2) return;
+
+    targetCtx.globalAlpha = alpha !== undefined ? alpha : 1;
+    targetCtx.fillStyle = COLORS[colorIdx];
+    targetCtx.fillRect(bx, by, bs, bs);
+
+    const b = Math.max(2, Math.floor(bs * 0.12));
+    targetCtx.fillStyle = COLOR_HI[colorIdx];
+    targetCtx.fillRect(bx, by, bs, b);
+    targetCtx.fillRect(bx, by, b, bs);
+
+    targetCtx.fillStyle = COLOR_LO[colorIdx];
+    targetCtx.fillRect(bx, by + bs - b, bs, b);
+    targetCtx.fillRect(bx + bs - b, by, b, bs);
+
+    targetCtx.globalAlpha = 1;
+  }
+
+  function getPredictedClears(shape, row, col) {
+    const rowsToClear = [];
+    const colsToClear = [];
+    if (!canPlace(shape, row, col)) return { rows: rowsToClear, cols: colsToClear };
+
+    for (let r = 0; r < GRID; r++) {
+      let full = true;
+      for (let c = 0; c < GRID; c++) {
+        const sr = r - row;
+        const sc = c - col;
+        const filledByPiece = sr >= 0 && sc >= 0 && sr < shape.length && sc < shape[0].length && shape[sr][sc];
+        if (board[r][c] === -1 && !filledByPiece) {
+          full = false;
+          break;
+        }
+      }
+      if (full) rowsToClear.push(r);
+    }
+
+    for (let c = 0; c < GRID; c++) {
+      let full = true;
+      for (let r = 0; r < GRID; r++) {
+        const sr = r - row;
+        const sc = c - col;
+        const filledByPiece = sr >= 0 && sc >= 0 && sr < shape.length && sc < shape[0].length && shape[sr][sc];
+        if (board[r][c] === -1 && !filledByPiece) {
+          full = false;
+          break;
+        }
+      }
+      if (full) colsToClear.push(c);
+    }
+
+    return { rows: rowsToClear, cols: colsToClear };
+  }
+
+  function drawBoard() {
+    ctx.fillStyle = "#142038";
+    ctx.fillRect(0, 0, boardPx, boardPx);
+
+    for (let r = 0; r < GRID; r++) {
+      for (let c = 0; c < GRID; c++) {
+        const x = padPx + c * cellPx;
+        const y = padPx + r * cellPx;
+        const val = board[r][c];
+        if (val === -1) {
+          ctx.fillStyle = "#1e293b";
+          ctx.fillRect(x + 2, y + 2, cellPx - 4, cellPx - 4);
+        } else {
+          drawBlock(ctx, x, y, cellPx, val, 1);
+        }
+      }
+    }
+
+    const activeSlot = draggingSlot !== -1 ? draggingSlot : selectedSlot;
+    if (hoverCell && activeSlot !== -1 && pieces[activeSlot]) {
+      const p = pieces[activeSlot];
+      if (canPlace(p.shape, hoverCell.r, hoverCell.c)) {
+        const pred = getPredictedClears(p.shape, hoverCell.r, hoverCell.c);
+        if (pred.rows.length || pred.cols.length) {
+          ctx.fillStyle = "rgba(253, 224, 71, 0.25)";
+          for (let i = 0; i < pred.rows.length; i++) {
+            ctx.fillRect(padPx, padPx + pred.rows[i] * cellPx, cellPx * GRID, cellPx);
+          }
+          for (let i = 0; i < pred.cols.length; i++) {
+            ctx.fillRect(padPx + pred.cols[i] * cellPx, padPx, cellPx, cellPx * GRID);
+          }
+        }
+        for (let r = 0; r < p.shape.length; r++) {
+          for (let c = 0; c < p.shape[0].length; c++) {
+            if (p.shape[r][c]) {
+              drawBlock(ctx, padPx + (hoverCell.c + c) * cellPx, padPx + (hoverCell.r + r) * cellPx, cellPx, p.color, 0.45);
+            }
+          }
+        }
+      }
+    }
+
+    if (flashTimer > 0) {
+      ctx.fillStyle = "rgba(255, 255, 255, " + (flashTimer * 0.55) + ")";
+      for (let i = 0; i < flashRows.length; i++) {
+        ctx.fillRect(padPx, padPx + flashRows[i] * cellPx, cellPx * GRID, cellPx);
+      }
+      for (let i = 0; i < flashCols.length; i++) {
+        ctx.fillRect(padPx + flashCols[i] * cellPx, padPx, cellPx, cellPx * GRID);
+      }
+    }
+
+    for (let i = 0; i < particles.length; i++) {
+      const pt = particles[i];
+      ctx.globalAlpha = Math.max(0, pt.life);
+      ctx.fillStyle = pt.color;
+      ctx.fillRect(pt.x, pt.y, pt.size, pt.size);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function stepEffects() {
+    let alive = false;
+    if (flashTimer > 0) {
+      flashTimer = Math.max(0, flashTimer - 0.12);
+      alive = true;
+    }
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const pt = particles[i];
+      pt.x += pt.vx;
+      pt.y += pt.vy;
+      pt.vy += 0.22;
+      pt.life -= 0.055;
+      if (pt.life <= 0) particles.splice(i, 1);
+      else alive = true;
+    }
+    drawBoard();
+    if (alive) {
+      animRaf = requestAnimationFrame(stepEffects);
+    } else {
+      animRaf = 0;
+    }
+  }
+
+  function triggerEffects() {
+    if (!animRaf) {
+      animRaf = requestAnimationFrame(stepEffects);
+    }
+  }
+
+  function renderTray() {
+    for (let i = 0; i < 3; i++) {
+      const slotEl = slotEls[i];
+      const cvs = slotEl.querySelector("canvas");
+      const p = pieces[i];
+      slotEl.classList.toggle("selected", selectedSlot === i && !!p);
+      slotEl.classList.toggle("empty", !p);
+
+      const sctx = cvs.getContext("2d");
+      if (!p || draggingSlot === i) {
+        cvs.width = 1;
+        cvs.height = 1;
+        cvs.style.width = "1px";
+        cvs.style.height = "1px";
+        sctx.clearRect(0, 0, 1, 1);
+        continue;
+      }
+
+      const rows = p.shape.length;
+      const cols = p.shape[0].length;
+      const maxDim = Math.max(rows, cols);
+      const sz = Math.max(14, Math.min(24, Math.floor(82 / Math.max(maxDim, 3))));
+      const w = cols * sz + 4;
+      const h = rows * sz + 4;
+      cvs.style.width = w + "px";
+      cvs.style.height = h + "px";
+      cvs.width = Math.floor(w * dpr);
+      cvs.height = Math.floor(h * dpr);
+      sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      sctx.clearRect(0, 0, w, h);
+
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          if (p.shape[r][c]) {
+            drawBlock(sctx, 2 + c * sz, 2 + r * sz, sz, p.color, 1);
+          }
+        }
+      }
+    }
+  }
+
+  function renderDragPiece(p) {
+    const rows = p.shape.length;
+    const cols = p.shape[0].length;
+    const sz = Math.max(24, Math.floor(cellPx * 0.96));
+    const w = cols * sz;
+    const h = rows * sz;
+    dragLayer.style.width = w + "px";
+    dragLayer.style.height = h + "px";
+    dragLayer.width = Math.floor(w * dpr);
+    dragLayer.height = Math.floor(h * dpr);
+    dragCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    dragCtx.clearRect(0, 0, w, h);
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        if (p.shape[r][c]) {
+          drawBlock(dragCtx, c * sz, r * sz, sz, p.color, 0.92);
+        }
+      }
+    }
+    dragLayer.style.display = "block";
+  }
+
+  function clientToGrid(clientX, clientY, shape, yOffset) {
+    const rect = boardCanvas.getBoundingClientRect();
+    const px = clientX - rect.left - padPx;
+    const py = (clientY - yOffset) - rect.top - padPx;
+    const c = Math.round(px / cellPx - shape[0].length / 2);
+    const r = Math.round(py / cellPx - shape.length / 2);
+    return { r: r, c: c };
+  }
+
+  function placePiece(slotIdx, row, col) {
+    const p = pieces[slotIdx];
+    if (!p || !canPlace(p.shape, row, col)) {
+      sfxInvalid();
+      return false;
+    }
+
+    let placedCount = 0;
+    for (let r = 0; r < p.shape.length; r++) {
+      for (let c = 0; c < p.shape[0].length; c++) {
+        if (p.shape[r][c]) {
+          board[row + r][col + c] = p.color;
+          placedCount++;
+        }
+      }
+    }
+
+    pieces[slotIdx] = null;
+    score += placedCount;
+
+    const rowsToClear = [];
+    const colsToClear = [];
+    for (let r = 0; r < GRID; r++) {
+      let full = true;
+      for (let c = 0; c < GRID; c++) {
+        if (board[r][c] === -1) { full = false; break; }
+      }
+      if (full) rowsToClear.push(r);
+    }
+    for (let c = 0; c < GRID; c++) {
+      let full = true;
+      for (let r = 0; r < GRID; r++) {
+        if (board[r][c] === -1) { full = false; break; }
+      }
+      if (full) colsToClear.push(c);
+    }
+
+    const totalLines = rowsToClear.length + colsToClear.length;
+    if (totalLines > 0) {
+      combo++;
+      const bonus = totalLines * 10 * totalLines + (combo > 1 ? combo * 10 : 0);
+      score += bonus;
+
+      flashRows = rowsToClear;
+      flashCols = colsToClear;
+      flashTimer = 1;
+
+      const spawnCap = 24;
+      let spawned = 0;
+      for (let i = 0; i < rowsToClear.length; i++) {
+        const rr = rowsToClear[i];
+        for (let c = 0; c < GRID; c++) {
+          if (spawned < spawnCap && board[rr][c] !== -1) {
+            particles.push({
+              x: padPx + c * cellPx + cellPx * 0.5,
+              y: padPx + rr * cellPx + cellPx * 0.5,
+              vx: (Math.random() - 0.5) * 4.5,
+              vy: (Math.random() - 0.8) * 4.5,
+              size: 6,
+              color: COLORS[board[rr][c]],
+              life: 1
+            });
+            spawned++;
+          }
+          board[rr][c] = -1;
+        }
+      }
+      for (let i = 0; i < colsToClear.length; i++) {
+        const cc = colsToClear[i];
+        for (let r = 0; r < GRID; r++) {
+          if (spawned < spawnCap && board[r][cc] !== -1) {
+            particles.push({
+              x: padPx + cc * cellPx + cellPx * 0.5,
+              y: padPx + r * cellPx + cellPx * 0.5,
+              vx: (Math.random() - 0.5) * 4.5,
+              vy: (Math.random() - 0.8) * 4.5,
+              size: 6,
+              color: COLORS[board[r][cc]],
+              life: 1
+            });
+            spawned++;
+          }
+          board[r][cc] = -1;
+        }
+      }
+
+      sfxClear(totalLines);
+      showToast(combo > 1 ? "COMBO x" + combo + "! +" + bonus : "+" + bonus);
+      triggerEffects();
+    } else {
+      combo = 0;
+      sfxPlace();
+    }
+
+    if (score > bestScore) {
+      bestScore = score;
+      saveBest(bestScore);
+    }
+    updateScoreUI();
+
+    if (!pieces[0] && !pieces[1] && !pieces[2]) {
+      refillPieces();
+    } else {
+      selectedSlot = -1;
+      renderTray();
+    }
+    drawBoard();
+
+    if (!hasAnyMove()) {
+      gameActive = false;
+      finalScoreVal.textContent = String(score);
+      finalBestVal.textContent = String(bestScore);
+      sfxGameOver();
+      gameOverOverlay.classList.remove("hidden");
+    }
+    return true;
+  }
+
+  slotEls.forEach(function (slotEl, idx) {
+    slotEl.addEventListener("pointerdown", function (e) {
+      unlockAudio();
+      if (!gameActive || !pieces[idx]) return;
+      e.preventDefault();
+      draggingSlot = idx;
+      dragPointerId = e.pointerId;
+      selectedSlot = idx;
+      hoverCell = null;
+      renderDragPiece(pieces[idx]);
+      const yOffset = e.pointerType === "touch" ? 72 : 16;
+      dragLayer.style.left = e.clientX + "px";
+      dragLayer.style.top = (e.clientY - yOffset) + "px";
+      renderTray();
+      drawBoard();
+      if (slotEl.setPointerCapture) {
+        try { slotEl.setPointerCapture(e.pointerId); } catch (err) {}
+      }
+    });
+
+    slotEl.addEventListener("pointermove", function (e) {
+      if (draggingSlot !== idx || e.pointerId !== dragPointerId) return;
+      const p = pieces[idx];
+      if (!p) return;
+      const yOffset = e.pointerType === "touch" ? 72 : 16;
+      dragLayer.style.left = e.clientX + "px";
+      dragLayer.style.top = (e.clientY - yOffset) + "px";
+      hoverCell = clientToGrid(e.clientX, e.clientY, p.shape, yOffset);
+      drawBoard();
+    });
+
+    function finishDrag(e) {
+      if (draggingSlot !== idx || e.pointerId !== dragPointerId) return;
+      const p = pieces[idx];
+      const yOffset = e.pointerType === "touch" ? 72 : 16;
+      const target = p ? clientToGrid(e.clientX, e.clientY, p.shape, yOffset) : null;
+      dragLayer.style.display = "none";
+      draggingSlot = -1;
+      dragPointerId = null;
+      hoverCell = null;
+
+      if (p && target && canPlace(p.shape, target.r, target.c)) {
+        placePiece(idx, target.r, target.c);
+      } else {
+        selectedSlot = p ? idx : -1;
+        renderTray();
+        drawBoard();
+      }
+    }
+
+    slotEl.addEventListener("pointerup", finishDrag);
+    slotEl.addEventListener("pointercancel", finishDrag);
+  });
+
+  boardCanvas.addEventListener("pointerdown", function (e) {
+    unlockAudio();
+    if (!gameActive || selectedSlot === -1 || !pieces[selectedSlot]) return;
+    const p = pieces[selectedSlot];
+    const target = clientToGrid(e.clientX, e.clientY, p.shape, 0);
+    if (canPlace(p.shape, target.r, target.c)) {
+      placePiece(selectedSlot, target.r, target.c);
+    } else {
+      sfxInvalid();
+      hintBar.textContent = "Tidak muat di posisi itu. Coba petak lain.";
+    }
+  });
+
+  function startNewGame() {
+    unlockAudio();
+    board = createEmptyBoard();
+    score = 0;
+    combo = 0;
+    particles = [];
+    flashRows = [];
+    flashCols = [];
+    flashTimer = 0;
+    selectedSlot = -1;
+    draggingSlot = -1;
+    hoverCell = null;
+    gameActive = true;
+    menuOverlay.classList.add("hidden");
+    gameOverOverlay.classList.add("hidden");
+    hintBar.textContent = "Seret blok ke papan atau ketuk blok lalu ketuk petak papan.";
+    updateScoreUI();
+    refillPieces();
+    resizeBoard();
+  }
+
+  // ===== MANDATORY 20s MEDIA SYSTEM (Unpausable + True Audio Background Playback) =====
+  function updateCountdownUI() {
+    // Sengaja dikosongkan agar tidak menampilkan teks hitung mundur 20 detik
+  }
+
+  function updateVideoProgressUI() {
+    const dur = Number.isFinite(audioEl.duration) && audioEl.duration > 0 ? audioEl.duration : 48.06;
+    const cur = Number.isFinite(audioEl.currentTime) ? audioEl.currentTime : 0;
+    const rem = Math.max(0, Math.ceil(dur - cur));
+    const pct = Math.min(100, Math.max(0, (cur / dur) * 100));
+    videoRemainBadge.textContent = rem + "d tersisa";
+    bgVideoLabel.textContent = "Video berjalan di latar • " + rem + "d tersisa";
+    videoProgressFill.style.width = pct.toFixed(1) + "%";
+  }
+
+  function syncVideoToAudio() {
+    if (!videoLocked || videoInBg) return;
+    try {
+      if (Math.abs(videoEl.currentTime - audioEl.currentTime) > 0.35) {
+        videoEl.currentTime = audioEl.currentTime;
+      }
+      if (videoEl.paused && !audioEl.ended) {
+        videoEl.play().catch(function () {});
+      }
+    } catch (e) {}
+  }
+
+  function attemptPlayMedia() {
+    try {
+      audioEl.muted = false;
+      audioEl.volume = 1.0;
+      const ap = audioEl.play();
+      if (ap && typeof ap.then === "function") {
+        ap.then(function () {
+          tapPlayVideoBtn.classList.remove("show");
+          if (!videoInBg) {
+            videoEl.muted = true;
+            syncVideoToAudio();
+          }
+        }).catch(function () {
+          if (videoInBg) {
+            videoInBg = false;
+            videoShell.classList.remove("background");
+            bgVideoBar.classList.remove("active");
+          }
+          tapPlayVideoBtn.classList.add("show");
+        });
+      }
+      if (!videoInBg) {
+        videoEl.muted = true;
+        const vp = videoEl.play();
+        if (vp && typeof vp.catch === "function") vp.catch(function () {});
+      }
+    } catch (e) {
+      tapPlayVideoBtn.classList.add("show");
+    }
+  }
+
+  function startWatchdog() {
+    if (videoWatchdog) clearInterval(videoWatchdog);
+    videoWatchdog = setInterval(function () {
+      if (!videoLocked) return;
+      if (audioEl.ended) {
+        finishForcedVideo();
+        return;
+      }
+      if (audioEl.paused) {
+        attemptPlayMedia();
+      }
+      if (!videoInBg && !document.hidden) {
+        syncVideoToAudio();
+      }
+      updateVideoProgressUI();
+    }, 350);
+  }
+
+  function triggerForcedVideo() {
+    if (videoLocked) return;
+    videoLocked = true;
+    videoInBg = false;
+    lastValidTime = 0;
+
+    try {
+      audioEl.currentTime = 0;
+      videoEl.currentTime = 0;
+    } catch (e) {}
+
+    setupMediaSessionLock();
+    videoShell.classList.remove("background");
+    videoShell.classList.add("visible");
+    bgVideoBar.classList.remove("active");
+    tapPlayVideoBtn.classList.remove("show");
+
+    updateVideoProgressUI();
+    attemptPlayMedia();
+    startWatchdog();
+  }
+
+  function finishForcedVideo() {
+    videoLocked = false;
+    videoInBg = false;
+    lastValidTime = 0;
+    videoCountdown = VIDEO_INTERVAL;
+
+    if (videoWatchdog) {
+      clearInterval(videoWatchdog);
+      videoWatchdog = null;
+    }
+    try { videoEl.pause(); } catch (e) {}
+
+    videoShell.classList.remove("visible", "background");
+    bgVideoBar.classList.remove("active");
+    tapPlayVideoBtn.classList.remove("show");
+    videoProgressFill.style.width = "0%";
+    updateCountdownUI();
+  }
+
+  // Strictly prevent pausing before finished on BOTH audio and video
+  audioEl.addEventListener("pause", function () {
+    if (videoLocked && !audioEl.ended) attemptPlayMedia();
+  });
+  videoEl.addEventListener("pause", function () {
+    if (videoLocked && !videoInBg && !audioEl.ended && !document.hidden) {
+      videoEl.play().catch(function () {});
+    }
+  });
+
+  // Prevent skipping forward/backward
+  audioEl.addEventListener("seeking", function () {
+    if (videoLocked && !audioEl.ended && Math.abs(audioEl.currentTime - lastValidTime) > 1.2) {
+      try { audioEl.currentTime = lastValidTime; } catch (e) {}
+    }
+  });
+
+  audioEl.addEventListener("timeupdate", function () {
+    if (!videoLocked) return;
+    if (audioEl.currentTime > lastValidTime) lastValidTime = audioEl.currentTime;
+    updateVideoProgressUI();
+  });
+
+  audioEl.addEventListener("ended", finishForcedVideo);
+
+  videoEl.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+  videoShell.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+
+  window.addEventListener("keydown", function (e) {
+    if (videoLocked && (e.code === "Space" || e.code === "MediaPlayPause" || e.code === "KeyK" || e.code === "Escape")) {
+      e.preventDefault();
+      if (audioEl.paused) attemptPlayMedia();
+    }
+  });
+
+  // When switching tabs / minimizing browser: audio keeps playing; on return, video re-syncs seamlessly
+  document.addEventListener("visibilitychange", function () {
+    if (!videoLocked || audioEl.ended) return;
+    if (document.hidden) {
+      if (audioEl.paused) attemptPlayMedia();
+    } else {
+      attemptPlayMedia();
+      if (!videoInBg) syncVideoToAudio();
+    }
+  });
+
+  // Minimize to background mode inside game — master <audio> keeps playing without pause
+  hideToBgBtn.addEventListener("click", function () {
+    if (!videoLocked) return;
+    videoInBg = true;
+    videoShell.classList.add("background");
+    bgVideoBar.classList.add("active");
+    if (audioEl.paused) attemptPlayMedia();
+    updateVideoProgressUI();
+  });
+
+  showVideoBtn.addEventListener("click", function () {
+    if (!videoLocked) return;
+    videoInBg = false;
+    videoShell.classList.remove("background");
+    bgVideoBar.classList.remove("active");
+    syncVideoToAudio();
+  });
+
+  tapPlayVideoBtn.addEventListener("click", function () {
+    unlockAudio();
+    attemptPlayMedia();
+  });
+
+  function startVideoScheduler() {
+    if (videoTickTimer) clearInterval(videoTickTimer);
+    videoTickTimer = setInterval(function () {
+      if (videoLocked) return;
+      videoCountdown--;
+      if (videoCountdown <= 0) {
+        videoCountdown = 0;
+        triggerForcedVideo();
+      }
+    }, 1000);
+  }
+
+  // UI buttons
+  document.getElementById("startBtn").addEventListener("click", startNewGame);
+  document.getElementById("retryBtn").addEventListener("click", startNewGame);
+  document.getElementById("backMenuBtn").addEventListener("click", function () {
+    unlockAudio();
+    gameActive = false;
+    gameOverOverlay.classList.add("hidden");
+    menuOverlay.classList.remove("hidden");
+  });
+  document.getElementById("menuBtn").addEventListener("click", function () {
+    unlockAudio();
+    gameActive = false;
+    menuOverlay.classList.remove("hidden");
+  });
+  sfxToggleBtn.addEventListener("click", function () {
+    unlockAudio();
+    sfxEnabled = !sfxEnabled;
+    sfxToggleBtn.textContent = sfxEnabled ? "🔊" : "🔇";
+  });
+
+  // Unlock audio on first gesture anywhere
+  document.addEventListener("pointerdown", unlockAudio, { once: true });
+
+  window.addEventListener("resize", resizeBoard);
+  window.addEventListener("load", function () {
+    updateScoreUI();
+    updateCountdownUI();
+    refillPieces();
+    resizeBoard();
+    startVideoScheduler();
+  });
+})();
+</script>
+</body>
+</html>
